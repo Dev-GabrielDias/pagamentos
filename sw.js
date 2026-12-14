@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet. Os dados ficam no próprio app (localStorage) e sincronizam com o Supabase.
-const V = 'pagamentos-v1';
+const V = 'pagamentos-v2';
 const ARQ = ['./', 'index.html', 'config.js', 'vendor/supabase.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(ARQ))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))); self.clients.claim(); });
