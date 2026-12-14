@@ -168,7 +168,8 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
 .ck input{width:20px;height:20px;min-height:0;accent-color:var(--vi)}
 .fa{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
 .tq{display:grid;gap:6px}.tq>span{font-size:13px;font-weight:500;color:var(--mute)}
-.tseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--bd)}
+.tseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--bd)}
+@media(max-width:480px){.tseg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tseg button{border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;padding:0 6px}
 .tseg button[aria-checked=true]{background:var(--grad);color:#fff;box-shadow:0 4px 16px rgba(139,92,246,.35)}
 .pbox{display:grid;gap:12px;padding:14px;border-radius:14px;background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.25)}
@@ -245,10 +246,16 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
     <h2 id="ft">Nova conta</h2>
     <div class="tq"><span>Como é essa conta?</span>
       <div class="tseg" role="radiogroup" aria-label="Como é essa conta?">
-        <button type="button" role="radio" data-tipo="fixa">Todo mês</button><button type="button" role="radio" data-tipo="parc">Parcelada</button><button type="button" role="radio" data-tipo="unica">Só uma vez</button>
+        <button type="button" role="radio" data-tipo="fixa">Todo mês</button><button type="button" role="radio" data-tipo="semanal">Toda semana</button><button type="button" role="radio" data-tipo="parc">Parcelada</button><button type="button" role="radio" data-tipo="unica">Só uma vez</button>
       </div><input type="hidden" id="f-tipo" value="fixa">
     </div>
     <label>Nome<input id="f-nome" autofocus required maxlength="60" placeholder="Ex.: Aluguel, Cartão Nubank, Luz"></label>
+    <div class="pbox" id="l-sem">
+      <div class="two">
+        <label>Primeiro pagamento em<input id="f-data" type="date"></label>
+        <label>Repete<select id="f-cada"><option value="1">Toda semana</option><option value="2">A cada 2 semanas</option></select></label>
+      </div>
+    </div>
     <div class="pbox" id="l-parc">
       <div class="two">
         <label>Em quantas vezes?<input id="f-parc" type="number" min="2" max="120" value="10" inputmode="numeric"></label>
@@ -261,12 +268,12 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
       <label>Moeda<select id="f-moeda"><option value="BRL">R$ real</option><option value="EUR">€ euro</option></select></label>
     </div>
     <div class="two">
-      <label>Dia de vencimento<input id="f-dia" type="number" min="1" max="31" required inputmode="numeric"></label>
+      <label id="l-dia">Dia de vencimento<input id="f-dia" type="number" min="1" max="31" required inputmode="numeric"></label>
       <label>Categoria<select id="f-cat"></select></label>
     </div>
-    <label><span id="t-ini">Começa em</span><input id="f-ini" type="month" required></label>
+    <label id="l-ini"><span id="t-ini">Começa em</span><input id="f-ini" type="month" required></label>
     <p class="resumo" id="f-res" hidden></p>
-    <label class="ck" id="l-ant"><input id="f-ant" type="checkbox" checked> Os meses anteriores a este já foram pagos</label>
+    <label class="ck" id="l-ant"><input id="f-ant" type="checkbox" checked> <span id="t-ant">Os meses anteriores a este já foram pagos</span></label>
     <label class="ck"><input id="f-var" type="checkbox"> Valor muda todo mês (luz, água, cartão)</label>
     <label>Observação<input id="f-obs" maxlength="120" placeholder="Opcional: banco, débito automático, Pix…"></label>
     <div class="fa">
@@ -301,6 +308,8 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
 const CATS=['Moradia','Cartão de crédito','Energia','Água','Internet e celular','Educação','Saúde','Seguro','Impostos','Transporte','Assinaturas','Empréstimo','Outros'];
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const DOWH=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const DOWL=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -329,15 +338,20 @@ const pagoDe=key=>{const i=S.itens['p:'+key];return i&&!i.apagado?i.dados:null};
 
 /* ---------- vencimentos ---------- */
 function ocMes(mes,cs=contas()){
-  const [y,m]=mes.split('-').map(Number);const dim=new Date(y,m,0).getDate();const t=today();
-  return cs.filter(c=>{const d=diffM(c.inicio,mes);if(d<0)return false;if(c.tipo==='unica')return d===0;if(c.tipo==='parc')return d<c.parcelas;return true})
-  .map(c=>{
-    const dia=Math.min(c.dia,dim),date=new Date(y,m-1,dia),key=c.id+'_'+mes,p=pagoDe(key);
-    const days=Math.round((date-t)/864e5),moeda=p?.moeda||c.moeda||'BRL';
-    const st=p?'pago':days<0?'atr':days===0?'hoje':days<=3?'prox':'aberta';
-    const valor=p?p.valor:(c.valorMes?.[mes]??c.valor);
-    return {c,mes,m:m-1,dia,date,key,p,st,days,moeda,valor,taxa:p?.taxa||rate(),parc:c.tipo==='parc'?(diffM(c.inicio,mes)+1)+'/'+c.parcelas:'',fds:date.getDay()%6===0};
-  }).sort((a,b)=>a.dia-b.dia||a.c.nome.localeCompare(b.c.nome));
+  const [y,m]=mes.split('-').map(Number),dim=new Date(y,m,0).getDate(),t=today(),out=[];
+  const mk=(c,dia,ks,parc='')=>{const date=new Date(y,m-1,dia),key=c.id+'_'+ks,p=pagoDe(key),days=Math.round((date-t)/864e5);
+    out.push({c,mes,ks,m:m-1,dia,date,key,p,days,parc,moeda:p?.moeda||c.moeda||'BRL',st:p?'pago':days<0?'atr':days===0?'hoje':days<=3?'prox':'aberta',
+      valor:p?p.valor:(c.valorMes?.[ks]??c.valor),taxa:p?.taxa||rate(),fds:date.getDay()%6===0})};
+  for(const c of cs){
+    if(c.tipo==='semanal'){
+      const [sy,sm,sd]=(c.inicioData||c.inicio+'-01').split('-').map(Number),s=new Date(sy,sm-1,sd),passo=7*(c.cada||1);
+      for(let d=1;d<=dim;d++){const dt=new Date(y,m-1,d),diff=Math.round((dt-s)/864e5);if(diff>=0&&diff%passo===0)mk(c,d,isoDay(dt))}
+      continue;
+    }
+    const k=diffM(c.inicio,mes);if(k<0||(c.tipo==='unica'&&k!==0)||(c.tipo==='parc'&&k>=c.parcelas))continue;
+    mk(c,Math.min(c.dia,dim),mes,c.tipo==='parc'?(k+1)+'/'+c.parcelas:'');
+  }
+  return out.sort((a,b)=>a.dia-b.dia||a.c.nome.localeCompare(b.c.nome));
 }
 const inBase=o=>conv(o.valor,o.moeda,S.base,o.taxa);
 const soma=os=>os.reduce((s,o)=>s+inBase(o),0);
@@ -346,11 +360,11 @@ const stTxt=o=>o.st==='pago'?'Paga'+(o.p.em?' em '+new Date(o.p.em).toLocaleDate
 
 function row(o){
   const alt=money(conv(o.valor,o.moeda,other(o.moeda),o.taxa),other(o.moeda));
-  const val=o.c.variavel&&!o.p?`<span class="vin">${o.moeda==='EUR'?'€':'R$'}<input aria-label="Valor deste mês" data-val inputmode="decimal" value="${o.valor.toFixed(2).replace('.',',')}"></span>`:`<span class="v">${money(o.valor,o.moeda)}</span>`;
-  return `<li class="row ${o.st}" data-id="${esc(o.c.id)}" data-mes="${o.mes}">
+  const val=o.c.variavel&&!o.p?`<span class="vin">${o.moeda==='EUR'?'€':'R$'}<input aria-label="Valor desta vez" data-val inputmode="decimal" value="${o.valor.toFixed(2).replace('.',',')}"></span>`:`<span class="v">${money(o.valor,o.moeda)}</span>`;
+  return `<li class="row ${o.st}" data-id="${esc(o.c.id)}" data-ks="${o.ks}">
   <div class="dd"><b>${o.dia}</b><small>${MES[o.m].slice(0,3)}</small></div>
   <div><div class="nm">${esc(o.c.nome)}${o.parc?' · '+o.parc:''}</div>
-   <div class="mt">${esc(o.c.cat)}${o.parc?' · faltam '+money(o.c.valor*(o.c.parcelas-diffM(o.c.inicio,o.mes)-(o.p?1:0)),o.moeda):''}${o.c.obs?' · '+esc(o.c.obs):''}${o.fds&&!o.p?' · cai no fim de semana':''}</div>
+   <div class="mt">${esc(o.c.cat)}${o.c.tipo==='semanal'?' · '+(o.c.cada>1?'a cada 2 semanas':'toda '+DOWL[o.date.getDay()].replace('-feira','')):''}${o.parc?' · faltam '+money(o.c.valor*(o.c.parcelas-diffM(o.c.inicio,o.mes)-(o.p?1:0)),o.moeda):''}${o.c.obs?' · '+esc(o.c.obs):''}${o.fds&&!o.p?' · cai no fim de semana':''}</div>
    <div class="st">${stTxt(o)}</div><button class="ed" data-edit>Editar conta</button></div>
   <div class="acts">${val}<span class="alt">≈ ${alt}</span><button class="pay" data-pay>${o.p?'Desmarcar':'Marcar paga'}</button></div></li>`;
 }
@@ -378,8 +392,8 @@ function figs(oc,label){
 function vMes(){
   const y=cur.getFullYear(),m=cur.getMonth(),mes=ym(y,m),oc=ocMes(mes),t=today();
   $('title').textContent=MES[m]+' de '+y;figs(oc,'do mês');
-  const first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate();
-  let h=DOW.map(d=>`<div class="dow">${d}</div>`).join('');
+  const first=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
+  let h=DOWH.map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<first;i++)h+='<div class="day out"></div>';
   for(let d=1;d<=dim;d++){
     const l=oc.filter(o=>o.dia===d),isT=+new Date(y,m,d)===+t,tt=soma(l);
@@ -392,7 +406,7 @@ function vMes(){
   <ul class="rows">${shown.length?shown.map(row).join(''):empty('Nenhuma conta neste '+(sel?'dia':'mês')+'.')}</ul>${sel?'':catsHTML(oc)}</aside></div>`;
 }
 
-function semanaDias(){const s=new Date(cur);s.setDate(s.getDate()-s.getDay());return [...Array(7)].map((_,i)=>new Date(s.getFullYear(),s.getMonth(),s.getDate()+i))}
+function semanaDias(){const s=new Date(cur);s.setDate(s.getDate()-(s.getDay()+6)%7);return [...Array(7)].map((_,i)=>new Date(s.getFullYear(),s.getMonth(),s.getDate()+i))}
 function vSemana(){
   const ds=semanaDias(),t=today(),cache={};
   const ocDia=d=>{const k=ym(d.getFullYear(),d.getMonth());cache[k]??=ocMes(k);return cache[k].filter(o=>o.dia===d.getDate()&&o.date.getMonth()===d.getMonth())};
@@ -439,6 +453,7 @@ function openDlg(id){
   $('f-pagas').value=pagas;
   const ini=c?.inicio||ym(cur.getFullYear(),cur.getMonth());
   $('f-ini').value=c?.tipo==='parc'?addMes(ini,Math.min(pagas,c.parcelas-1)):ini;
+  $('f-data').value=c?.inicioData||isoDay(today());$('f-cada').value=c?.cada||1;
   $('f-var').checked=!!c?.variavel;$('f-obs').value=c?.obs||'';
   $('f-del').hidden=!c;$('f-del').textContent='Excluir';$('f-ant').checked=true;formVis();
   $('dlg').showModal();
@@ -453,18 +468,23 @@ function parcInfo(){
   return {n,pagas,vp,tot:vp*n,inicio:addMes(prox,-pagas),ultima:addMes(prox,n-1-pagas)};
 }
 function formVis(){
-  const t=$('f-tipo').value,parc=t==='parc';
+  const t=$('f-tipo').value,parc=t==='parc',sem=t==='semanal';
+  $('l-sem').hidden=!sem;$('l-dia').hidden=sem;$('l-ini').hidden=sem;$('f-dia').required=!sem;$('f-ini').required=!sem;$('f-data').required=sem;
   document.querySelectorAll('[data-tipo]').forEach(b=>b.setAttribute('aria-checked',b.dataset.tipo===t));
   $('l-parc').hidden=!parc;
   $('t-valor').textContent=parc?($('f-vmodo').value==='total'?'Valor total da compra':'Valor de cada parcela'):'Valor';
   $('t-ini').textContent=parc?(+$('f-pagas').value>0?'Próxima parcela vence em':'Primeira parcela vence em'):t==='unica'?'Mês do pagamento':'Começa em';
-  $('l-ant').hidden=parc||!!editId||t==='unica'||!($('f-ini').value&&$('f-ini').value<mesHoje());
-  const r=$('f-res');r.hidden=!parc;
+  $('l-ant').hidden=parc||!!editId||t==='unica'||(sem?!($('f-data').value&&$('f-data').value<isoDay(today())):!($('f-ini').value&&$('f-ini').value<mesHoje()));
+  $('t-ant').textContent=sem?'Os pagamentos antes de hoje já foram feitos':'Os meses anteriores a este já foram pagos';
+  const r=$('f-res');r.hidden=!parc&&!sem;
+  if(sem){const d=$('f-data').value,v=parseV($('f-valor').value),m=$('f-moeda').value,cada=+$('f-cada').value;
+    if(d){const [a,b,c]=d.split('-').map(Number),wd=new Date(a,b-1,c).getDay();
+      r.innerHTML=`<b>${cada>1?'A cada 2 semanas, na '+DOWL[wd]:'Toda '+DOWL[wd]}</b>${v>=0?` · cerca de <b>${money(v*52/12/cada,m)}</b> por mês`:''}`}else r.textContent='Escolha a data do primeiro pagamento.'}
   if(parc){const p=parcInfo(),m=$('f-moeda').value;
     r.innerHTML=isNaN(p.vp)?'Digite o valor para ver o resumo.':`<b>${p.n}x de ${money(p.vp,m)}</b> = ${money(p.tot,m)} · ${p.pagas?`${p.pagas} já paga${p.pagas>1?'s':''}, faltam <b>${p.n-p.pagas}</b> (${money(p.vp*(p.n-p.pagas),m)}) · `:''}última em ${mesNome(p.ultima)}`}
 }
 document.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{$('f-tipo').value=b.dataset.tipo;formVis()});
-['f-ini','f-parc','f-pagas','f-vmodo','f-valor','f-moeda'].forEach(i=>$(i).addEventListener('input',formVis));
+['f-ini','f-parc','f-pagas','f-vmodo','f-valor','f-moeda','f-data','f-cada'].forEach(i=>$(i).addEventListener('input',formVis));
 $('f-cancel').onclick=()=>$('dlg').close();
 $('f-del').onclick=()=>{if($('f-del').textContent==='Excluir'){$('f-del').textContent='Confirmar exclusão';return}
   $('dlg').close();const old=S.itens[editId];put('conta',editId,old.dados,true);toast('Conta “'+old.dados.nome+'” excluída',()=>put('conta',old.id,old.dados))};
@@ -473,12 +493,17 @@ $('frm').addEventListener('submit',e=>{
   e.preventDefault();let v=parseV($('f-valor').value);
   if(!(v>=0)){$('f-valor').setCustomValidity('Valor inválido');$('f-valor').reportValidity();return}
   const tipo=$('f-tipo').value,old=editId?S.itens[editId].dados:{},id=editId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-  let inicio=$('f-ini').value,parcelas=1,marcar=0;
-  if(tipo==='parc'){const p=parcInfo();v=p.vp;inicio=p.inicio;parcelas=p.n;marcar=p.pagas}
+  let inicio=$('f-ini').value,parcelas=1,marcar=0,extra={},dia=+$('f-dia').value;
+  const auto=(ks)=>{const pid='p:'+id+'_'+ks;if(!pagoDe(id+'_'+ks)){S.itens[pid]={id:pid,tipo:'pago',dados:{conta:id,mes:ks,valor:v,moeda:$('f-moeda').value,taxa:rate(),em:null,auto:true},atualizado:Date.now(),apagado:false};S.fila[pid]=1}};
+  if(tipo==='semanal'){
+    const d=$('f-data').value,[a,b,c]=d.split('-').map(Number),cada=+$('f-cada').value||1;
+    extra={inicioData:d,cada};inicio=d.slice(0,7);dia=c;
+    if(!editId&&!$('l-ant').hidden&&$('f-ant').checked){const hj=today();for(let dt=new Date(a,b-1,c);dt<hj;dt=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+7*cada))auto(isoDay(dt))}
+  }
+  else if(tipo==='parc'){const p=parcInfo();v=p.vp;inicio=p.inicio;parcelas=p.n;marcar=p.pagas}
   else if(!editId&&!$('l-ant').hidden&&$('f-ant').checked)marcar=diffM(inicio,mesHoje());
-  for(let k=0;k<marcar;k++){const mk=addMes(inicio,k),pid='p:'+id+'_'+mk;
-    if(!pagoDe(id+'_'+mk)){S.itens[pid]={id:pid,tipo:'pago',dados:{conta:id,mes:mk,valor:v,moeda:$('f-moeda').value,taxa:rate(),em:null,auto:true},atualizado:Date.now(),apagado:false};S.fila[pid]=1}}
-  put('conta',id,{...old,nome:$('f-nome').value.trim(),valor:v,moeda:$('f-moeda').value,dia:Math.max(1,Math.min(31,+$('f-dia').value)),cat:$('f-cat').value,tipo,inicio,parcelas,variavel:$('f-var').checked,obs:$('f-obs').value.trim()});
+  for(let k=0;k<marcar;k++)auto(addMes(inicio,k));
+  put('conta',id,{...old,nome:$('f-nome').value.trim(),valor:v,moeda:$('f-moeda').value,dia:Math.max(1,Math.min(31,dia)),cat:$('f-cat').value,tipo,inicio,parcelas,...extra,variavel:$('f-var').checked,obs:$('f-obs').value.trim()});
   $('dlg').close();toast(editId?'Conta atualizada':'Conta adicionada');
 });
 
@@ -496,18 +521,18 @@ $('app').addEventListener('click',e=>{
   const mon=t.closest('[data-mon]');if(mon){cur=new Date(cur.getFullYear(),+mon.dataset.mon,1);S.view='mes';persist();render();scrollTo(0,0);return}
   const go=t.closest('[data-go]');if(go){$('d-'+go.dataset.go)?.scrollIntoView({behavior:'smooth'});return}
   const r=t.closest('.row');if(!r)return;
-  const id=r.dataset.id,mes=r.dataset.mes,key=id+'_'+mes,c=S.itens[id].dados;
+  const id=r.dataset.id,ks=r.dataset.ks,key=id+'_'+ks,c=S.itens[id].dados;
   if(t.closest('[data-edit]'))return openDlg(id);
   if(!t.closest('[data-pay]'))return;
   const p=pagoDe(key);
   if(p){put('pago','p:'+key,p,true);toast('Pagamento desmarcado',()=>put('pago','p:'+key,p));return}
-  const inp=r.querySelector('[data-val]');let v=inp?parseV(inp.value):(c.valorMes?.[mes]??c.valor);if(!(v>=0))v=c.valor;
-  put('pago','p:'+key,{conta:id,mes,valor:v,moeda:c.moeda||'BRL',taxa:rate(),em:Date.now()});
+  const inp=r.querySelector('[data-val]');let v=inp?parseV(inp.value):(c.valorMes?.[ks]??c.valor);if(!(v>=0))v=c.valor;
+  put('pago','p:'+key,{conta:id,mes:ks,valor:v,moeda:c.moeda||'BRL',taxa:rate(),em:Date.now()});
   toast(c.nome+' marcada como paga',()=>put('pago','p:'+key,pagoDe(key),true));
 });
 $('app').addEventListener('change',e=>{
   if(!e.target.matches('[data-val]'))return;const r=e.target.closest('.row'),v=parseV(e.target.value);if(!(v>=0))return;
-  const c=S.itens[r.dataset.id].dados;put('conta',r.dataset.id,{...c,valorMes:{...(c.valorMes||{}),[r.dataset.mes]:v}});
+  const c=S.itens[r.dataset.id].dados;put('conta',r.dataset.id,{...c,valorMes:{...(c.valorMes||{}),[r.dataset.ks]:v}});
 });
 
 /* ---------- ajustes ---------- */
