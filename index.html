@@ -167,6 +167,13 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
 .ck{display:flex;align-items:center;gap:10px;font-weight:400;color:var(--ink);font-size:14px}
 .ck input{width:20px;height:20px;min-height:0;accent-color:var(--vi)}
 .fa{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
+.tq{display:grid;gap:6px}.tq>span{font-size:13px;font-weight:500;color:var(--mute)}
+.tseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--bd)}
+.tseg button{border:0;border-radius:10px;background:transparent;color:var(--mute);font-weight:600;padding:0 6px}
+.tseg button[aria-checked=true]{background:var(--grad);color:#fff;box-shadow:0 4px 16px rgba(139,92,246,.35)}
+.pbox{display:grid;gap:12px;padding:14px;border-radius:14px;background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.25)}
+.resumo{margin:0;padding:10px 14px;border-radius:12px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25);font-size:14px}
+.resumo b{font-variant-numeric:tabular-nums}
 .fa .del{margin-right:auto;color:var(--red);border-color:rgba(248,113,113,.5)}
 .msg{font-size:14px;color:var(--mute);margin:0}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b1630;border:1px solid var(--bd);color:var(--ink);padding:10px 16px;border-radius:14px;display:flex;gap:12px;align-items:center;font-size:15px;z-index:20;max-width:92vw;box-shadow:0 10px 40px #000a}
@@ -236,20 +243,29 @@ label input,label select{min-height:44px;border:1px solid var(--bd);border-radiu
 <dialog id="dlg">
   <form id="frm">
     <h2 id="ft">Nova conta</h2>
-    <label>Nome<input id="f-nome" required maxlength="60" placeholder="Ex.: Aluguel, Cartão Nubank, Luz"></label>
+    <div class="tq"><span>Como é essa conta?</span>
+      <div class="tseg" role="radiogroup" aria-label="Como é essa conta?">
+        <button type="button" role="radio" data-tipo="fixa">Todo mês</button><button type="button" role="radio" data-tipo="parc">Parcelada</button><button type="button" role="radio" data-tipo="unica">Só uma vez</button>
+      </div><input type="hidden" id="f-tipo" value="fixa">
+    </div>
+    <label>Nome<input id="f-nome" autofocus required maxlength="60" placeholder="Ex.: Aluguel, Cartão Nubank, Luz"></label>
+    <div class="pbox" id="l-parc">
+      <div class="two">
+        <label>Em quantas vezes?<input id="f-parc" type="number" min="2" max="120" value="10" inputmode="numeric"></label>
+        <label>Quantas já foram pagas?<input id="f-pagas" type="number" min="0" max="119" value="0" inputmode="numeric"></label>
+      </div>
+      <label>O valor que vou digitar é<select id="f-vmodo"><option value="parcela">De cada parcela</option><option value="total">O total da compra</option></select></label>
+    </div>
     <div class="two">
-      <label>Valor<input id="f-valor" inputmode="decimal" required placeholder="0,00"></label>
+      <label><span id="t-valor">Valor</span><input id="f-valor" inputmode="decimal" required placeholder="0,00"></label>
       <label>Moeda<select id="f-moeda"><option value="BRL">R$ real</option><option value="EUR">€ euro</option></select></label>
     </div>
     <div class="two">
-      <label>Dia de vencimento<input id="f-dia" type="number" min="1" max="31" required></label>
+      <label>Dia de vencimento<input id="f-dia" type="number" min="1" max="31" required inputmode="numeric"></label>
       <label>Categoria<select id="f-cat"></select></label>
     </div>
-    <div class="two">
-      <label>Tipo<select id="f-tipo"><option value="fixa">Fixa todo mês</option><option value="parc">Parcelada</option><option value="unica">Só uma vez</option></select></label>
-      <label>Começa em<input id="f-ini" type="month" required></label>
-    </div>
-    <label id="l-parc">Nº de parcelas<input id="f-parc" type="number" min="2" max="120" value="12"></label>
+    <label><span id="t-ini">Começa em</span><input id="f-ini" type="month" required></label>
+    <p class="resumo" id="f-res" hidden></p>
     <label class="ck" id="l-ant"><input id="f-ant" type="checkbox" checked> Os meses anteriores a este já foram pagos</label>
     <label class="ck"><input id="f-var" type="checkbox"> Valor muda todo mês (luz, água, cartão)</label>
     <label>Observação<input id="f-obs" maxlength="120" placeholder="Opcional: banco, débito automático, Pix…"></label>
@@ -334,7 +350,7 @@ function row(o){
   return `<li class="row ${o.st}" data-id="${esc(o.c.id)}" data-mes="${o.mes}">
   <div class="dd"><b>${o.dia}</b><small>${MES[o.m].slice(0,3)}</small></div>
   <div><div class="nm">${esc(o.c.nome)}${o.parc?' · '+o.parc:''}</div>
-   <div class="mt">${esc(o.c.cat)}${o.c.obs?' · '+esc(o.c.obs):''}${o.fds&&!o.p?' · cai no fim de semana':''}</div>
+   <div class="mt">${esc(o.c.cat)}${o.parc?' · faltam '+money(o.c.valor*(o.c.parcelas-diffM(o.c.inicio,o.mes)-(o.p?1:0)),o.moeda):''}${o.c.obs?' · '+esc(o.c.obs):''}${o.fds&&!o.p?' · cai no fim de semana':''}</div>
    <div class="st">${stTxt(o)}</div><button class="ed" data-edit>Editar conta</button></div>
   <div class="acts">${val}<span class="alt">≈ ${alt}</span><button class="pay" data-pay>${o.p?'Desmarcar':'Marcar paga'}</button></div></li>`;
 }
@@ -345,7 +361,7 @@ function catsHTML(oc,titulo='Por categoria'){
   const cs=Object.entries(by).sort((a,b)=>b[1]-a[1]),tot=cs.reduce((s,x)=>s+x[1],0);
   if(!cs.length||!tot)return '';
   let off=0;const arcs=cs.map(([k,v],i)=>{const pc=v/tot*100,s=`<circle r="15.915" cx="21" cy="21" stroke="${COR[i%COR.length]}" stroke-dasharray="${Math.max(0,pc-.6)} ${100-Math.max(0,pc-.6)}" stroke-dashoffset="${-off}"/>`;off+=pc;return s}).join('');
-  return `<div class="cats"><h3>${titulo}</h3><div class="donut"><div class="dc"><svg viewBox="0 0 42 42"><circle r="15.915" cx="21" cy="21" stroke="rgba(255,255,255,.06)"/>${arcs}</svg><div><b>${money(tot,S.base).replace(/,\d\d$/,'')}</b><small>${cs.length} categorias</small></div></div>
+  return `<div class="cats"><h3>${titulo}</h3><div class="donut"><div class="dc"><svg viewBox="0 0 42 42"><circle r="15.915" cx="21" cy="21" stroke="rgba(255,255,255,.06)"/>${arcs}</svg><div><b>${money(tot,S.base).replace(/,\d\d$/,'')}</b><small>${cs.length} categoria${cs.length>1?"s":""}</small></div></div>
   <ul class="leg">${cs.map(([k,v],i)=>`<li><i style="background:${COR[i%COR.length]}"></i><span>${esc(k)}</span><b>${money(v,S.base)}</b><em>${Math.round(v/tot*100)}%</em></li>`).join('')}</ul></div></div>`;
 }
 
@@ -417,29 +433,52 @@ function openDlg(id){
   $('ft').textContent=c?'Editar conta':'Nova conta';
   $('f-nome').value=c?.nome||'';$('f-valor').value=c?c.valor.toFixed(2).replace('.',','):'';
   $('f-moeda').value=c?.moeda||'BRL';$('f-dia').value=c?.dia||(S.view==='mes'&&sel)||'';
-  $('f-cat').value=c?.cat||'Moradia';$('f-tipo').value=c?.tipo||'fixa';
-  $('f-ini').value=c?.inicio||ym(cur.getFullYear(),cur.getMonth());$('f-parc').value=c?.parcelas||12;
+  $('f-cat').value=c?.cat||'Moradia';$('f-tipo').value=c?.tipo||'fixa';$('f-vmodo').value='parcela';
+  $('f-parc').value=c?.parcelas>1?c.parcelas:10;
+  const pagas=c?.tipo==='parc'?Object.values(S.itens).filter(i=>i.tipo==='pago'&&!i.apagado&&i.dados.conta===c.id).length:0;
+  $('f-pagas').value=pagas;
+  const ini=c?.inicio||ym(cur.getFullYear(),cur.getMonth());
+  $('f-ini').value=c?.tipo==='parc'?addMes(ini,Math.min(pagas,c.parcelas-1)):ini;
   $('f-var').checked=!!c?.variavel;$('f-obs').value=c?.obs||'';
   $('f-del').hidden=!c;$('f-del').textContent='Excluir';$('f-ant').checked=true;formVis();
   $('dlg').showModal();
 }
 const mesHoje=()=>ym(today().getFullYear(),today().getMonth());
-function formVis(){$('l-parc').hidden=$('f-tipo').value!=='parc';$('l-ant').hidden=!!editId||$('f-tipo').value==='unica'||!($('f-ini').value&&$('f-ini').value<mesHoje())}
-$('f-tipo').onchange=formVis;$('f-ini').onchange=formVis;
+const addMes=(s,k)=>{const [y,m]=s.split('-').map(Number),t=m-1+k;return ym(y+Math.floor(t/12),((t%12)+12)%12)};
+const mesNome=s=>{const [y,m]=s.split('-').map(Number);return MES[m-1]+' de '+y};
+function parcInfo(){
+  const n=Math.max(1,Math.round(+$('f-parc').value||1)),pagas=Math.min(n-1,Math.max(0,Math.round(+$('f-pagas').value||0)));
+  const v=parseV($('f-valor').value),total=$('f-vmodo').value==='total';
+  const vp=v>=0?Math.round((total?v/n:v)*100)/100:NaN,prox=$('f-ini').value||mesHoje();
+  return {n,pagas,vp,tot:vp*n,inicio:addMes(prox,-pagas),ultima:addMes(prox,n-1-pagas)};
+}
+function formVis(){
+  const t=$('f-tipo').value,parc=t==='parc';
+  document.querySelectorAll('[data-tipo]').forEach(b=>b.setAttribute('aria-checked',b.dataset.tipo===t));
+  $('l-parc').hidden=!parc;
+  $('t-valor').textContent=parc?($('f-vmodo').value==='total'?'Valor total da compra':'Valor de cada parcela'):'Valor';
+  $('t-ini').textContent=parc?(+$('f-pagas').value>0?'Próxima parcela vence em':'Primeira parcela vence em'):t==='unica'?'Mês do pagamento':'Começa em';
+  $('l-ant').hidden=parc||!!editId||t==='unica'||!($('f-ini').value&&$('f-ini').value<mesHoje());
+  const r=$('f-res');r.hidden=!parc;
+  if(parc){const p=parcInfo(),m=$('f-moeda').value;
+    r.innerHTML=isNaN(p.vp)?'Digite o valor para ver o resumo.':`<b>${p.n}x de ${money(p.vp,m)}</b> = ${money(p.tot,m)} · ${p.pagas?`${p.pagas} já paga${p.pagas>1?'s':''}, faltam <b>${p.n-p.pagas}</b> (${money(p.vp*(p.n-p.pagas),m)}) · `:''}última em ${mesNome(p.ultima)}`}
+}
+document.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{$('f-tipo').value=b.dataset.tipo;formVis()});
+['f-ini','f-parc','f-pagas','f-vmodo','f-valor','f-moeda'].forEach(i=>$(i).addEventListener('input',formVis));
 $('f-cancel').onclick=()=>$('dlg').close();
 $('f-del').onclick=()=>{if($('f-del').textContent==='Excluir'){$('f-del').textContent='Confirmar exclusão';return}
   $('dlg').close();const old=S.itens[editId];put('conta',editId,old.dados,true);toast('Conta “'+old.dados.nome+'” excluída',()=>put('conta',old.id,old.dados))};
 $('f-valor').oninput=()=>$('f-valor').setCustomValidity('');
 $('frm').addEventListener('submit',e=>{
-  e.preventDefault();const v=parseV($('f-valor').value);
+  e.preventDefault();let v=parseV($('f-valor').value);
   if(!(v>=0)){$('f-valor').setCustomValidity('Valor inválido');$('f-valor').reportValidity();return}
-  const old=editId?S.itens[editId].dados:{},id=editId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-  if(!editId&&!$('l-ant').hidden&&$('f-ant').checked){
-    const ini=$('f-ini').value,n=diffM(ini,mesHoje()),parc=$('f-tipo').value==='parc'?+$('f-parc').value||1:1e9;
-    for(let k=0;k<n&&k<parc;k++){const [yy,mm]=ini.split('-').map(Number),mk=ym(yy+Math.floor((mm-1+k)/12),(mm-1+k)%12);
-      S.itens['p:'+id+'_'+mk]={id:'p:'+id+'_'+mk,tipo:'pago',dados:{conta:id,mes:mk,valor:v,moeda:$('f-moeda').value,taxa:rate(),em:null,auto:true},atualizado:Date.now(),apagado:false};S.fila['p:'+id+'_'+mk]=1}
-  }
-  put('conta',id,{...old,nome:$('f-nome').value.trim(),valor:v,moeda:$('f-moeda').value,dia:Math.max(1,Math.min(31,+$('f-dia').value)),cat:$('f-cat').value,tipo:$('f-tipo').value,inicio:$('f-ini').value,parcelas:+$('f-parc').value||1,variavel:$('f-var').checked,obs:$('f-obs').value.trim()});
+  const tipo=$('f-tipo').value,old=editId?S.itens[editId].dados:{},id=editId||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  let inicio=$('f-ini').value,parcelas=1,marcar=0;
+  if(tipo==='parc'){const p=parcInfo();v=p.vp;inicio=p.inicio;parcelas=p.n;marcar=p.pagas}
+  else if(!editId&&!$('l-ant').hidden&&$('f-ant').checked)marcar=diffM(inicio,mesHoje());
+  for(let k=0;k<marcar;k++){const mk=addMes(inicio,k),pid='p:'+id+'_'+mk;
+    if(!pagoDe(id+'_'+mk)){S.itens[pid]={id:pid,tipo:'pago',dados:{conta:id,mes:mk,valor:v,moeda:$('f-moeda').value,taxa:rate(),em:null,auto:true},atualizado:Date.now(),apagado:false};S.fila[pid]=1}}
+  put('conta',id,{...old,nome:$('f-nome').value.trim(),valor:v,moeda:$('f-moeda').value,dia:Math.max(1,Math.min(31,+$('f-dia').value)),cat:$('f-cat').value,tipo,inicio,parcelas,variavel:$('f-var').checked,obs:$('f-obs').value.trim()});
   $('dlg').close();toast(editId?'Conta atualizada':'Conta adicionada');
 });
 
